@@ -1,14 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useReport } from '../../context/ReportContext';
 import {BOUNDS, CENTER, wrapX, wrapY} from '../../utils/position';
-import {colorForOwnership} from "./CanvasMap";
+import {AllianceColors, ColorMode, colorForOwnership} from "./CanvasMap";
 import {getSectorGridCoords} from '../../utils/sectors';
 import {PresenceData, SectorSummary} from '../../utils/presence';
 import {adaptColorToTheme, MAP_THEMES, MapThemeName} from '../../utils/mapTheme';
 
 type Props = {
   onCenter: (x: number, y: number) => void;
-  colorMode?: 'status' | 'race' | 'player';
+  colorMode?: ColorMode;
+  allianceColors?: AllianceColors;
   sectorData?: PresenceData | null; // aperçu par secteurs (couche présence)
   mapTheme?: MapThemeName;
 };
@@ -22,7 +23,7 @@ function torusDelta(a: number, b: number, max: number): number {
   return d;
 }
 
-export default function MiniMap({ onCenter, colorMode = 'status', sectorData = null, mapTheme = 'sombre' }: Props) {
+export default function MiniMap({ onCenter, colorMode = 'status', allianceColors, sectorData = null, mapTheme = 'sombre' }: Props) {
   const { rapport, center, viewportCols, viewportRows, global } = useReport();
   const currentCenter = useMemo(() => center || CENTER, [center]);
   const ref = useRef<HTMLCanvasElement>(null);
@@ -76,7 +77,7 @@ export default function MiniMap({ onCenter, colorMode = 'status', sectorData = n
           if (owner < 0 || count <= 0) continue;
           const { px, py } = cellCenter(x, y);
           ctx.globalAlpha = 0.10 + 0.30 * Math.min(1, count / maxCount);
-          ctx.fillStyle = adaptColorToTheme(colorForOwnership(playerId, [owner], rapport?.joueur.alliances, rapport?.joueur.pna, colorMode, global), theme)!;
+          ctx.fillStyle = adaptColorToTheme(colorForOwnership(playerId, [owner], rapport?.joueur.alliances, rapport?.joueur.pna, colorMode, global, allianceColors), theme)!;
           ctx.fillRect(px - cellW / 2, py - cellH / 2, cellW, cellH);
         }
       }
@@ -90,16 +91,16 @@ export default function MiniMap({ onCenter, colorMode = 'status', sectorData = n
     };
 
     rapport?.systemesJoueur.forEach(s => drawPointRel(s.pos.x, s.pos.y,
-        colorForOwnership(playerId, [playerId], [], [], colorMode, global)
+        colorForOwnership(playerId, [playerId], [], [], colorMode, global, allianceColors)
     ));
     rapport?.systemesDetectes.forEach(s => drawPointRel(s.pos.x, s.pos.y,
-        colorForOwnership(playerId, s.proprietaires, rapport?.joueur.alliances, rapport?.joueur.pna, colorMode, global)
+        colorForOwnership(playerId, s.proprietaires, rapport?.joueur.alliances, rapport?.joueur.pna, colorMode, global, allianceColors)
     ));
     rapport?.flottesJoueur.forEach(f => drawPointRel(f.pos.x, f.pos.y,
-        colorForOwnership(playerId, [playerId], rapport?.joueur.alliances, rapport?.joueur.pna, colorMode, global)
+        colorForOwnership(playerId, [playerId], rapport?.joueur.alliances, rapport?.joueur.pna, colorMode, global, allianceColors)
     ));
     rapport?.flottesDetectees.forEach(f => drawPointRel(f.pos.x, f.pos.y,
-        colorForOwnership(playerId, [f.proprio || 0], rapport?.joueur.alliances, rapport?.joueur.pna, colorMode, global)
+        colorForOwnership(playerId, [f.proprio || 0], rapport?.joueur.alliances, rapport?.joueur.pna, colorMode, global, allianceColors)
     ));
 
     // Rectangle du viewport, centré au milieu de la minimap
@@ -110,7 +111,7 @@ export default function MiniMap({ onCenter, colorMode = 'status', sectorData = n
       ctx.lineWidth = 2;
       ctx.strokeRect(midX - rectW / 2, midY - rectH / 2, rectW, rectH);
     }
-  }, [rapport, playerId, currentCenter, viewportCols, viewportRows, colorMode, global, sectorData, mapTheme]);
+  }, [rapport, playerId, currentCenter, viewportCols, viewportRows, colorMode, allianceColors, global, sectorData, mapTheme]);
 
   // Secteur sous le curseur (même math que le clic, sans arrondi) -> infobulle de composition
   const sectorAtCursor = (e: React.MouseEvent<HTMLCanvasElement>): { key: string; summary: SectorSummary } | null => {
@@ -168,7 +169,7 @@ export default function MiniMap({ onCenter, colorMode = 'status', sectorData = n
             .sort((a, b) => b[1] - a[1])
             .map(([owner, count]) => (
               <div key={owner} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: colorForOwnership(playerId, [owner], rapport?.joueur.alliances, rapport?.joueur.pna, colorMode, global), display: 'inline-block' }} />
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: colorForOwnership(playerId, [owner], rapport?.joueur.alliances, rapport?.joueur.pna, colorMode, global, allianceColors), display: 'inline-block' }} />
                 <span>{owner === playerId ? 'moi' : `#${owner}`}</span>
                 <span style={{ color: '#94a3b8', marginLeft: 'auto' }}>{Math.round(count * 10) / 10}</span>
               </div>

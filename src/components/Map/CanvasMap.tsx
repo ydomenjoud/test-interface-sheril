@@ -109,7 +109,8 @@ type Props = {
     showSectors: boolean;
     showZones?: boolean; // zones manuelles (toutes)
     showInfluence: boolean;
-    colorMode?: 'status' | 'race' | 'player';
+    colorMode?: ColorMode;
+    allianceColors?: AllianceColors; // mode « par alliance » : couleur et activation par nom d'alliance
     mapTheme?: MapThemeName; // fond sombre (défaut) ou clair
     showStabilityZones: boolean;
     stabilitySystemPos?: string;
@@ -131,7 +132,22 @@ type Props = {
     onFleetDrop?: (fleetNum: number, cell: XY) => void; // drop d'une flotte sur une case
 };
 
-export function colorForOwnership(currentPlayerId?: number, owners?: number[], alliances?: Alliance[], pna?: number[], colorMode: 'status' | 'race' | 'player' = 'status', globalData?: GlobalData) {
+export type ColorMode = 'status' | 'race' | 'player' | 'alliance';
+
+// Réglage du mode « par alliance » : pour chaque alliance (clé = nom), sa couleur et si on la colore
+export type AllianceColorSetting = { couleur: string; actif: boolean };
+export type AllianceColors = Record<string, AllianceColorSetting>;
+
+// Couleurs proposées par défaut, distinctes de celles du mode diplo (vert, bleu, jaune, rouge, orange, gris)
+const ALLIANCE_DEFAULT_COLORS = ['#a855f7', '#22d3ee', '#ec4899', '#84cc16', '#14b8a6', '#e879f9', '#c4b5fd', '#a16207'];
+export function defaultAllianceColor(index: number): string {
+    return ALLIANCE_DEFAULT_COLORS[index % ALLIANCE_DEFAULT_COLORS.length];
+}
+export function allianceSetting(allianceColors: AllianceColors | undefined, nom: string, index: number): AllianceColorSetting {
+    return allianceColors?.[nom] ?? { couleur: defaultAllianceColor(index), actif: true };
+}
+
+export function colorForOwnership(currentPlayerId?: number, owners?: number[], alliances?: Alliance[], pna?: number[], colorMode: ColorMode = 'status', globalData?: GlobalData, allianceColors?: AllianceColors) {
     if (owners && owners?.length === 1 && owners[0] === 0) return '#94a3b8';
     if (!owners || owners.length === 0) return '#94a3b8';
 
@@ -140,7 +156,7 @@ export function colorForOwnership(currentPlayerId?: number, owners?: number[], a
         const withoutNeutral = owners.filter(o => o !== 0);
         // si tous pareil, on renvoit la couleur,
         const colors: Set<string> = new Set(withoutNeutral
-            .map(o => colorForOwnership(currentPlayerId, [o], alliances, pna, colorMode, globalData))
+            .map(o => colorForOwnership(currentPlayerId, [o], alliances, pna, colorMode, globalData, allianceColors))
             .filter((s): s is string => !!s)
         );
         if(colors.size === 1) {
@@ -160,6 +176,15 @@ export function colorForOwnership(currentPlayerId?: number, owners?: number[], a
     if (colorMode === 'player') {
         return getColorForPlayer(owner);
     }
+    if (colorMode === 'alliance' && alliances) {
+        // Première alliance colorée dont le commandant est membre ; sinon couleur diplo ci-dessous
+        for (let i = 0; i < alliances.length; i++) {
+            const a = alliances[i];
+            if (!a.commandants.includes(owner)) continue;
+            const reglage = allianceSetting(allianceColors, a.nom, i);
+            if (reglage.actif) return reglage.couleur;
+        }
+    }
 
     if (alliances && alliances.some(a => a.commandants.includes(owner))) return '#3b82f6';
     // Jaune (distinct de l'ambre #f59e0b réservé aux déplacements/flèches de direction)
@@ -167,7 +192,7 @@ export function colorForOwnership(currentPlayerId?: number, owners?: number[], a
     return '#ef4444';
 }
 
-export default function CanvasMap({onSelect, onCreateZone, previewZone, selected, showFleetsFor, showSystems, showGlobalSystems = true, selectedOwners, showCombatBadges, showOwnerBadges, showFleetBadges, fleetPowerRange = DEFAULT_FLEET_POWER_RANGE, fleetVisibility = DEFAULT_FLEET_OWNER_VISIBILITY, showSystemRadar, showFleetRadar, alliedScanners = [], showSectors, showZones = true, showInfluence, colorMode = 'status', mapTheme = 'sombre', showStabilityZones, stabilitySystemPos, influenceOpacity = 0.18,
+export default function CanvasMap({onSelect, onCreateZone, previewZone, selected, showFleetsFor, showSystems, showGlobalSystems = true, selectedOwners, showCombatBadges, showOwnerBadges, showFleetBadges, fleetPowerRange = DEFAULT_FLEET_POWER_RANGE, fleetVisibility = DEFAULT_FLEET_OWNER_VISIBILITY, showSystemRadar, showFleetRadar, alliedScanners = [], showSectors, showZones = true, showInfluence, colorMode = 'status', allianceColors, mapTheme = 'sombre', showStabilityZones, stabilitySystemPos, influenceOpacity = 0.18,
                         presenceMode = 'voronoi', presenceData = null, presenceDecay = 10, presenceLabels = false,
                         deplacements, dragFleet, highlightPos, onAnyCanvasMouseDown, onFleetCellMouseDown, onFleetCellGestureAbort, onFleetDragOver, onFleetDragLeave, onFleetDrop}: Props) {
     const {rapport, global, cellSize, setCellSize, center, setCenter, setViewportDims, notes, selectedTags, publicCombats, zones, hiddenZoneLabels} = useReport();
@@ -513,7 +538,7 @@ export default function CanvasMap({onSelect, onCreateZone, previewZone, selected
         // Couleur d'une zone d'influence : celle des systèmes du commandant dans le mode de couleur choisi
         // (par diplo : moi / alliance / PNA / ennemi ; par race ; par joueur)
         const influenceColor = (owner: number) =>
-            colorForOwnership(currentPlayerId, [owner], rapport?.joueur.alliances, rapport?.joueur.pna, colorMode, global) || getColorForPlayer(owner);
+            colorForOwnership(currentPlayerId, [owner], rapport?.joueur.alliances, rapport?.joueur.pna, colorMode, global, allianceColors) || getColorForPlayer(owner);
         const useVoronoi = showInfluence && !usePresenceGrid;
 
         // Préparation des influenceurs pour la couche d'influence (mode voronoi uniquement)
@@ -1087,7 +1112,7 @@ export default function CanvasMap({onSelect, onCreateZone, previewZone, selected
             // Couleur(s) en fonction de la possession
             const owners = s.owners as number[] | undefined;
             const isGlobalOnly = s.isGlobalOnly;
-            let col = tc(colorForOwnership(currentPlayerId, owners, rapport?.joueur.alliances, rapport?.joueur.pna, colorMode, global));
+            let col = tc(colorForOwnership(currentPlayerId, owners, rapport?.joueur.alliances, rapport?.joueur.pna, colorMode, global, allianceColors));
             if (isGlobalOnly) col = theme.globalOnlySystem; // Plus sombre pour les systèmes non détectés
 
             // Taille du disque en fonction du nombre de planètes:
@@ -1139,7 +1164,7 @@ export default function CanvasMap({onSelect, onCreateZone, previewZone, selected
                 }
                 const total = weights.reduce((a, b) => a + b, 0);
                 // Préparer les couleurs par propriétaire
-                const colors = multiOwners.map(o => tc(colorForOwnership(currentPlayerId, [o], rapport?.joueur.alliances, rapport?.joueur.pna, colorMode, global)));
+                const colors = multiOwners.map(o => tc(colorForOwnership(currentPlayerId, [o], rapport?.joueur.alliances, rapport?.joueur.pna, colorMode, global, allianceColors)));
 
                 // Dessiner les parts: une par owner, angle proportionnel au poids
                 let angle = -Math.PI / 2; // démarrage en haut, pour stabilité visuelle
@@ -1346,7 +1371,7 @@ export default function CanvasMap({onSelect, onCreateZone, previewZone, selected
             const owners = Array.from(new Set(fGroup.map(f => f.owner)));
             c2d.save();
 
-            const ownerColor = tc(colorForOwnership(currentPlayerId, owners, rapport?.joueur.alliances, rapport?.joueur.pna, colorMode, global)) || '#000000';
+            const ownerColor = tc(colorForOwnership(currentPlayerId, owners, rapport?.joueur.alliances, rapport?.joueur.pna, colorMode, global, allianceColors)) || '#000000';
             c2d.fillStyle = '#ffffff';
             c2d.beginPath();
             c2d.arc(cx, cy, diameter / 2, 0, Math.PI * 2);
@@ -1398,7 +1423,7 @@ export default function CanvasMap({onSelect, onCreateZone, previewZone, selected
             c2d.restore();
 
             // Contour fin (remplace l'ancien halo lumineux) ; les flottes hors filtre ne sont plus dessinées
-            const col = tc(colorForOwnership(currentPlayerId, owners, rapport?.joueur.alliances, rapport?.joueur.pna, colorMode, global));
+            const col = tc(colorForOwnership(currentPlayerId, owners, rapport?.joueur.alliances, rapport?.joueur.pna, colorMode, global, allianceColors));
             const cRing = ctx as CanvasRenderingContext2D;
             cRing.save();
             cRing.strokeStyle = col || '#000000';
@@ -1800,7 +1825,7 @@ export default function CanvasMap({onSelect, onCreateZone, previewZone, selected
 
         // Le survol dépend de la géométrie (centre, taille de case) : on resynchronise l'overlay après chaque dessin
         redrawHoverOverlay();
-    }, [rapport, global, systems, fleets, combats, cellSize, center, currentPlayerId, setViewportDims, canvasSizeVersion, selectedOwners, notes, selectedTags, ownerRaceColor, showCombatBadges, showOwnerBadges, showFleetBadges, fleetPowerRange, fleetVisibility, showSystemRadar, showFleetRadar, alliedScanners, showSectors, showInfluence, selected, showFleetsFor, showStabilityZones, stabilitySystemPos, showSystems, colorMode, influenceOpacity, presenceMode, presenceData, presenceDecay, presenceLabels, zones, showZones, hiddenZoneLabels, zoneDraft, previewZone, redrawHoverOverlay, visibleFleets, deplacements, dragFleet, highlightPos, reparationByPos, theme]);
+    }, [rapport, global, systems, fleets, combats, cellSize, center, currentPlayerId, setViewportDims, canvasSizeVersion, selectedOwners, notes, selectedTags, ownerRaceColor, showCombatBadges, showOwnerBadges, showFleetBadges, fleetPowerRange, fleetVisibility, showSystemRadar, showFleetRadar, alliedScanners, showSectors, showInfluence, selected, showFleetsFor, showStabilityZones, stabilitySystemPos, showSystems, colorMode, allianceColors, influenceOpacity, presenceMode, presenceData, presenceDecay, presenceLabels, zones, showZones, hiddenZoneLabels, zoneDraft, previewZone, redrawHoverOverlay, visibleFleets, deplacements, dragFleet, highlightPos, reparationByPos, theme]);
 
     useEffect(() => {
         function onKey(e: KeyboardEvent) {

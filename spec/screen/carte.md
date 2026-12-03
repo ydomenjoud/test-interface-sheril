@@ -187,13 +187,17 @@ Si le système est :
 * possédé par un autre joueur qui ne rentre pas dans les autres cas : bordure rouge.
 * sans propriétaire connu: bordure grise.
 
-Trois modes de couleur existent (boutons "Par diplo" / "par race" / "par joueur", mode par défaut "Par diplo") :
+Quatre modes de couleur existent (boutons "Par diplo" / "par race" / "par joueur" / "par alliance", mode par défaut "Par diplo") :
 
 * Par diplo : les règles ci-dessus ; un système à plusieurs propriétaires de couleurs différentes est partagé
   en parts.
 * par race : chaque système est coloré à la couleur de la race de son propriétaire (le même code couleur que les
   noms de joueurs) ; les systèmes du joueur courant restent verts. La mini-carte et les flottes suivent le même mode.
 * par joueur : même logique qu'Par diplo, mais toujours basé sur le joueur courant (pas de bascule dynamique).
+* par alliance : sous les boutons, chaque alliance du joueur a une case à cocher (colorer ou non) et un sélecteur
+  de couleur (localStorage `carte_alliance_colors`, clé = nom de l'alliance ; cochée par défaut, couleur proposée
+  distincte de celles du mode diplo). Un commandant prend la couleur de la première alliance cochée dont il est
+  membre ; sinon il garde sa couleur du mode diplo. Les systèmes du joueur courant restent verts.
 
 #### flotte
 

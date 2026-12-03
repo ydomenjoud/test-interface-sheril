@@ -1,6 +1,6 @@
 import React, {useState, useEffect, useCallback, useMemo, useRef} from 'react';
 import {useReport} from '../context/ReportContext';
-import CanvasMap, {ZoneRect} from '../components/Map/CanvasMap';
+import CanvasMap, {AllianceColors, allianceSetting, ColorMode, ZoneRect} from '../components/Map/CanvasMap';
 import MiniMap from '../components/Map/MiniMap';
 import InfoPanel from '../components/Map/InfoPanel';
 import ZoneDialog from '../components/Map/ZoneDialog';
@@ -199,10 +199,25 @@ export default function Carte() {
     const saved = localStorage.getItem('carte_influence_opacity');
     return saved !== null ? JSON.parse(saved) : 0.18;
   });
-  const [colorMode, setColorMode] = useState<'status' | 'race' | 'player'>(() => {
+  const [colorMode, setColorMode] = useState<ColorMode>(() => {
     const saved = localStorage.getItem('carte_color_mode');
-    return saved !== null ? (saved as 'status' | 'race' | 'player') : 'status';
+    return saved !== null ? (saved as ColorMode) : 'status';
   });
+  // Mode « par alliance » : couleur et activation de chaque alliance du joueur (clé = nom de l'alliance)
+  const [allianceColors, setAllianceColors] = useState<AllianceColors>(() => {
+    try {
+      const saved = localStorage.getItem('carte_alliance_colors');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+  useEffect(() => {
+    localStorage.setItem('carte_alliance_colors', JSON.stringify(allianceColors));
+  }, [allianceColors]);
+  const mesAlliances = rapport?.joueur.alliances ?? [];
+  const majAlliance = (nom: string, index: number, patch: Partial<{ couleur: string; actif: boolean }>) =>
+    setAllianceColors(prev => ({ ...prev, [nom]: { ...allianceSetting(prev, nom, index), ...patch } }));
   // Fond de la carte : sombre (défaut) ou clair
   const [mapTheme, setMapTheme] = useState<MapThemeName>(() =>
     localStorage.getItem('carte_theme') === 'clair' ? 'clair' : 'sombre');
@@ -932,6 +947,7 @@ export default function Carte() {
             presenceLabels={presenceLabels}
             influenceOpacity={influenceOpacity}
             colorMode={colorMode}
+            allianceColors={allianceColors}
             mapTheme={mapTheme}
             showStabilityZones={showStabilityZones}
             stabilitySystemPos={centreStabilite}
@@ -950,6 +966,7 @@ export default function Carte() {
             <MiniMap
               onCenter={(x, y) => setCenter({ x, y })}
               colorMode={colorMode}
+              allianceColors={allianceColors}
               sectorData={presence}
               mapTheme={mapTheme}
             />
@@ -968,6 +985,20 @@ export default function Carte() {
           )}
           {colorMode === 'race' && (
             <div className="map-legend" title="Les couleurs représentent les races. L'insigne « + » indique un centre de réparation.">
+              <span className="map-legend-item" title="Centre de réparation (insigne « + » en haut-gauche de la case)"><span className="map-legend-dot" style={{ background: '#0f172a', border: '1.5px solid #cbd5e1', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, fontWeight: 700, lineHeight: 1 }}>+</span> réparation</span>
+                {presenceLegendItems}
+            </div>
+          )}
+          {colorMode === 'alliance' && (
+            <div className="map-legend" title="Les couleurs représentent vos alliances. Les commandants hors alliance colorée gardent leur couleur diplo.">
+              <span className="map-legend-item"><span className="map-legend-dot" style={{ background: adaptColorToTheme('#10b981', MAP_THEMES[mapTheme]) }} /> moi</span>
+              {mesAlliances.map((a, i) => {
+                const reglage = allianceSetting(allianceColors, a.nom, i);
+                return reglage.actif ? (
+                  <span key={a.nom} className="map-legend-item"><span className="map-legend-dot" style={{ background: reglage.couleur }} /> {a.nom}</span>
+                ) : null;
+              })}
+              <span className="map-legend-item" title="Commandants hors des alliances colorées : couleur du mode diplo (alliance, PNA, ennemi, neutre)">autres : diplo</span>
               <span className="map-legend-item" title="Centre de réparation (insigne « + » en haut-gauche de la case)"><span className="map-legend-dot" style={{ background: '#0f172a', border: '1.5px solid #cbd5e1', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, fontWeight: 700, lineHeight: 1 }}>+</span> réparation</span>
                 {presenceLegendItems}
             </div>
@@ -1251,7 +1282,53 @@ par diplo
                                   >
                                       par joueur
                                   </button>
+                                  <button
+                                      onClick={() => setColorMode('alliance')}
+                                      title="Une couleur par alliance dont vous êtes membre"
+                                      style={{
+                                          flex: 1,
+                                          fontSize: '0.8rem',
+                                          padding: '5px 4px',
+                                          cursor: 'pointer',
+                                          backgroundColor: colorMode === 'alliance' ? '#1e3a5f' : '#1e2530',
+                                          color: colorMode === 'alliance' ? '#38bdf8' : '#94a3b8',
+                                          border: colorMode === 'alliance' ? '1px solid #38bdf8' : '1px solid #334155',
+                                          borderRadius: 4
+                                      }}
+                                  >
+                                      par alliance
+                                  </button>
                               </div>
+                              {colorMode === 'alliance' && (
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 2, paddingLeft: 4 }}>
+                                      {mesAlliances.length === 0 && (
+                                          <span style={{ fontSize: '0.8em', color: '#94a3b8' }}>Aucune alliance dans le rapport.</span>
+                                      )}
+                                      {mesAlliances.map((a, i) => {
+                                          const reglage = allianceSetting(allianceColors, a.nom, i);
+                                          return (
+                                              <div key={a.nom} style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#f1f5f9', fontSize: '0.85em' }}>
+                                                  <input
+                                                      type="checkbox"
+                                                      checked={reglage.actif}
+                                                      onChange={(e) => majAlliance(a.nom, i, { actif: e.target.checked })}
+                                                      title="Colorer les membres de cette alliance"
+                                                  />
+                                                  <input
+                                                      type="color"
+                                                      value={reglage.couleur}
+                                                      disabled={!reglage.actif}
+                                                      onChange={(e) => majAlliance(a.nom, i, { couleur: e.target.value })}
+                                                      title="Couleur de l'alliance"
+                                                      style={{ width: 26, height: 18, padding: 0, border: '1px solid #334155', background: 'transparent', cursor: reglage.actif ? 'pointer' : 'default' }}
+                                                  />
+                                                  <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: reglage.actif ? 1 : 0.5 }} title={`${a.nom} (${a.commandants.length} membres)`}>{a.nom}</span>
+                                              </div>
+                                          );
+                                      })}
+                                      <span style={{ fontSize: '0.75em', color: '#64748b' }}>Membre de plusieurs alliances : la première cochée l'emporte. Hors alliance colorée : couleur diplo.</span>
+                                  </div>
+                              )}
                           </div>
                           <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#f1f5f9', fontSize: '0.9em', cursor: 'pointer' }}>
                             <input
@@ -1668,6 +1745,7 @@ par diplo
           onMoveFleet={onMoveFleetToSelected}
           fleetsWithOrder={flottesAvecOrdre}
           colorMode={colorMode}
+          allianceColors={allianceColors}
         />
       </div>
 

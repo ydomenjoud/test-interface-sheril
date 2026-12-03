@@ -141,6 +141,7 @@ La galaxie est une grille (par défaut **60×60**) avec wrapping sur les bords (
 
 ### LocalStorage
 - `carte_*` : préférences de la carte (couches visibles, thème, présence/influence, zones, filtres, radars alliés…)
+- `carte_alliance_colors` : mode de couleur « par alliance » de la carte, couleur et activation de chaque alliance (clé = nom)
 - `mapNotes` : annotations utilisateur sur la carte
 - `deplacements_tour_*` : ordres de déplacement saisis sur la carte, par tour
 - `recherche-technologique-tour-*` / `recherche-technologique-budget-tour-*` : allocation et budget de recherche par tour

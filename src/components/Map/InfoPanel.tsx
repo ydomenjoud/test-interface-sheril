@@ -10,7 +10,7 @@ import {
 } from '../../parsers/parseCombatMessages';
 import Commandant from "../utils/Commandant";
 import Position from "../utils/Position";
-import {colorForOwnership} from "./CanvasMap";
+import {AllianceColors, ColorMode, colorForOwnership} from "./CanvasMap";
 import {getDescriptionPuissance, getPuissance, getPuissanceFromString} from "../../utils/puissance";
 
 import ZoneEditor from './ZoneEditor';
@@ -30,7 +30,8 @@ type Props = {
   onMoveFleet?: (fleetNum: number) => void;
   // Numéros des flottes ayant déjà un ordre de déplacement en mémoire (lignes en bleu)
   fleetsWithOrder?: ReadonlySet<number>;
-  colorMode?: 'status' | 'race' | 'player';
+  colorMode?: ColorMode;
+  allianceColors?: AllianceColors;
 };
 
 // Formatage des nombres avec séparateur de milliers (ex. 59 485)
@@ -49,7 +50,7 @@ const StaleIcon = () => (
 
 
 
-export default function InfoPanel({ selected, onFleetHover, onMoveFleet, fleetsWithOrder, colorMode = 'status' }: Props) {
+export default function InfoPanel({ selected, onFleetHover, onMoveFleet, fleetsWithOrder, colorMode = 'status', allianceColors }: Props) {
   const { rapport, global, notes, addNote, deleteNote, allTags, publicCombats, zones, zoneLabels, fleetSnapshots, systemSnapshots } = useReport();
 
   // Zones affichées : celles qui couvrent la case, plus celles déjà listées pour cette sélection
@@ -205,10 +206,10 @@ export default function InfoPanel({ selected, onFleetHover, onMoveFleet, fleetsW
   // Couleur de possession du système (bordure du récapitulatif de case)
   const summaryColor = useMemo(() => {
     if (system?.proprietaires?.length) {
-      return colorForOwnership(rapport?.joueur?.numero, system.proprietaires, rapport?.joueur?.alliances, rapport?.joueur?.pna, colorMode, global) || '#555';
+      return colorForOwnership(rapport?.joueur?.numero, system.proprietaires, rapport?.joueur?.alliances, rapport?.joueur?.pna, colorMode, global, allianceColors) || '#555';
     }
     return '#555';
-  }, [system, rapport, colorMode, global]);
+  }, [system, rapport, colorMode, allianceColors, global]);
 
   const currentNotes = useMemo(() => {
     if (!selected) return [];
