@@ -1,4 +1,4 @@
-import {GlobalData, Marchandise, Commandant, Race, Technologie, PlanVaisseau, VaisseauTailleRule, SystemData, ModificateurStabilite} from '../types';
+import {AllianceGlobale, GlobalData, Marchandise, Commandant, Race, Technologie, PlanVaisseau, VaisseauTailleRule, SystemData, ModificateurStabilite} from '../types';
 import {parsePosString} from '../utils/position';
 
 export function parseDataXml(text: string): GlobalData {
@@ -103,6 +103,19 @@ export function parseDataXml(text: string): GlobalData {
             raceId: Number(r.getAttribute('race') || 0),
         });
     });
+    // Alliances : non secrètes avec numéro, dirigeant, type et membres ; secrètes avec leur nom seulement
+    const allianceNode = doc.querySelector('data > alliances');
+    const alliances: AllianceGlobale[] | undefined = allianceNode ? Array.from(allianceNode.querySelectorAll(':scope > a')).map(a => {
+        const nombre = (attr: string) => a.hasAttribute(attr) ? Number(a.getAttribute(attr)) : undefined;
+        return {
+            nom: a.getAttribute('nom') || '',
+            secrete: a.getAttribute('secrete') === '1',
+            numero: nombre('num'),
+            dirigeant: nombre('dirigeant'),
+            type: a.getAttribute('type') || undefined,
+            membres: Array.from(a.querySelectorAll(':scope > m')).map(m => Number(m.getAttribute('num'))),
+        };
+    }) : undefined;
     const politiques: Record<number, string> = {};
     doc.querySelectorAll('data > politiques > p')?.forEach(c => {
         const code = Number(c.getAttribute('code') || 0);
@@ -188,5 +201,6 @@ export function parseDataXml(text: string): GlobalData {
         modificateursStabilite,
         modificateursStabiliteTaxation,
         systemes,
+        alliances,
     };
 }

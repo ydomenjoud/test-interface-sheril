@@ -199,13 +199,11 @@ Quatre modes de couleur existent (boutons "Par diplo" / "par race" / "par joueur
   distincte de celles du mode diplo). Un commandant prend la couleur de la première alliance cochée dont il est
   membre ; sinon il garde sa couleur du mode diplo. Les systèmes du joueur courant restent verts.
   La couleur reste modifiable quand la case est décochée.
-  Les alliances publiques sont lues automatiquement, une fois par ouverture de la carte dès que ce mode est actif
-  (bouton "Recharger les alliances publiques" pour relire), sur la page des statistiques du jeu
-  (`https://sheril.pbem-france.net/stats/alliances.htm`, dernier tour joué) : les alliances non secrètes dont le
-  joueur n'est pas membre s'ajoutent à la liste, après les siennes (marquées ★ ; même nom = même alliance, les
-  membres du rapport priment). La dernière liste lue est gardée dans le localStorage `carte_alliances_publiques`
-  (tour, date du chargement) : elle sert en attendant la lecture, ou si le site ne répond pas. Les alliances secrètes ne sont listées que par leur nom : le site ne
-  donne pas leurs membres.
+  Les alliances des autres joueurs viennent de `data.xml` (section `<alliances>` : `<a num nom secrete dirigeant
+  type>` avec un `<m num>` par membre). Les alliances non secrètes dont le joueur n'est pas membre s'ajoutent à
+  la liste, après les siennes (marquées ★ ; même nom = même alliance, les membres du rapport priment). Les
+  alliances secrètes n'ont que leur nom : elles sont citées sous la liste, sans pouvoir être colorées. Si le
+  `data.xml` n'a pas de section `<alliances>`, seules les alliances du joueur sont proposées et un message le dit.
 
 #### flotte
 

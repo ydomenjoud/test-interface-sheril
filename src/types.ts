@@ -265,6 +265,16 @@ export type SystemData = {
     pos: XY;
 }
 
+// Alliance listée dans data.xml (section <alliances>) : une alliance secrète n'a que son nom
+export interface AllianceGlobale {
+    nom: string;
+    secrete: boolean;
+    numero?: number;
+    dirigeant?: number;
+    type?: string;
+    membres: number[];
+}
+
 export type GlobalData = {
     commandants: Commandant[];
     technologies: Technologie[];
@@ -279,4 +289,5 @@ export type GlobalData = {
     modificateursStabilite: ModificateurStabilite[];
     modificateursStabiliteTaxation: { taxation: number, modif: number }[];
     systemes: SystemData[];
+    alliances?: AllianceGlobale[]; // absent si le data.xml du serveur n'a pas encore de section <alliances>
 };

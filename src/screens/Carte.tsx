@@ -21,7 +21,7 @@ import {DeplacementEnAttente, DeplacementOrdre, DIRECTIVE_DEFAUT, OPTIONS_DIRECT
 import {copierSchema} from '../utils/ordreSchema';
 import {nouvelleCapitaleOrdonnee} from '../utils/capitale';
 import {exportSystemesJoueur} from '../parsers/parseManualSystems';
-import {AlliancesPubliques, fusionnerAlliances, parseAlliancesPubliques, URL_ALLIANCES_PUBLIQUES} from '../parsers/parseAlliancesPubliques';
+import {fusionnerAlliances} from '../utils/alliances';
 import {
   IconSystem,
   IconRadarSystem,
@@ -217,41 +217,15 @@ export default function Carte() {
     localStorage.setItem('carte_alliance_colors', JSON.stringify(allianceColors));
   }, [allianceColors]);
   const mesAlliances = useMemo(() => rapport?.joueur.alliances ?? [], [rapport]);
-  // Alliances publiques (page des statistiques du jeu), chargées à la demande et gardées entre les visites
-  const [alliancesPubliques, setAlliancesPubliques] = useState<AlliancesPubliques | null>(() => {
-    try {
-      const saved = localStorage.getItem('carte_alliances_publiques');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
-  const [chargementAlliances, setChargementAlliances] = useState<{ enCours: boolean; erreur?: string }>({ enCours: false });
-  const chargerAlliancesPubliques = useCallback(async () => {
-    setChargementAlliances({ enCours: true });
-    try {
-      const reponse = await fetch(URL_ALLIANCES_PUBLIQUES, { cache: 'no-cache' });
-      if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
-      const lues = { ...parseAlliancesPubliques(await reponse.text()), charge: new Date().toISOString() };
-      setAlliancesPubliques(lues);
-      localStorage.setItem('carte_alliances_publiques', JSON.stringify(lues));
-      setChargementAlliances({ enCours: false });
-    } catch (e) {
-      setChargementAlliances({ enCours: false, erreur: `Chargement impossible (${e instanceof Error ? e.message : e}).` });
-    }
-  }, []);
-  // Chargée automatiquement une fois par ouverture de la carte, dès que le mode « par alliance » est actif
-  // (la copie enregistrée sert en attendant, ou si le site ne répond pas)
-  const alliancesPubliquesDemandees = useRef(false);
-  useEffect(() => {
-    if (colorMode !== 'alliance' || alliancesPubliquesDemandees.current) return;
-    alliancesPubliquesDemandees.current = true;
-    chargerAlliancesPubliques();
-  }, [colorMode, chargerAlliancesPubliques]);
-  // Alliances proposées au mode « par alliance » : les miennes, puis les publiques dont je ne suis pas membre
+  // Alliances proposées au mode « par alliance » : les miennes (rapport), puis celles de data.xml
+  // dont je ne suis pas membre (non secrètes : data.xml ne donne pas les membres des secrètes)
+  const alliancesGlobales = global?.alliances;
   const alliancesCouleur = useMemo(
-    () => fusionnerAlliances(mesAlliances, alliancesPubliques?.alliances),
-    [mesAlliances, alliancesPubliques]);
+    () => fusionnerAlliances(mesAlliances, alliancesGlobales),
+    [mesAlliances, alliancesGlobales]);
+  const alliancesSecretes = useMemo(
+    () => (alliancesGlobales ?? []).filter(a => a.secrete && !mesAlliances.some(m => m.nom === a.nom)).map(a => a.nom),
+    [mesAlliances, alliancesGlobales]);
   const nomsMesAlliances = useMemo(() => new Set(mesAlliances.map(a => a.nom)), [mesAlliances]);
   const allianceColoring = useMemo<AllianceColoring>(
     () => ({ liste: alliancesCouleur, reglages: allianceColors }),
@@ -1361,32 +1335,17 @@ par diplo
                                                       title="Couleur de l'alliance"
                                                       style={{ width: 26, height: 18, padding: 0, border: '1px solid #334155', background: 'transparent', cursor: 'pointer', opacity: reglage.actif ? 1 : 0.6 }}
                                                   />
-                                                  <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: reglage.actif ? 1 : 0.5 }} title={`${a.nom} (${a.commandants.length} membres) : ${nomsMesAlliances.has(a.nom) ? 'vous en êtes membre' : `alliance publique, tour ${alliancesPubliques?.tour ?? '?'}`}`}>{nomsMesAlliances.has(a.nom) ? '★ ' : ''}{a.nom}</span>
+                                                  <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: reglage.actif ? 1 : 0.5 }} title={`${a.nom} (${a.commandants.length} membres) : ${nomsMesAlliances.has(a.nom) ? 'vous en êtes membre' : 'alliance publique (data.xml)'}`}>{nomsMesAlliances.has(a.nom) ? '★ ' : ''}{a.nom}</span>
                                               </div>
                                           );
                                       })}
                                       <span style={{ fontSize: '0.75em', color: '#64748b' }}>★ : vos alliances. Membre de plusieurs alliances : la première cochée l'emporte. Hors alliance colorée : couleur diplo.</span>
-                                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
-                                          <button
-                                              onClick={chargerAlliancesPubliques}
-                                              disabled={chargementAlliances.enCours}
-                                              title={`La liste des alliances non secrètes et de leurs membres est lue sur le site du jeu (${URL_ALLIANCES_PUBLIQUES}) à l'ouverture de la carte. Elle ne donne que le dernier tour joué.`}
-                                              style={{ fontSize: '0.8rem', padding: '3px 8px', cursor: chargementAlliances.enCours ? 'wait' : 'pointer', backgroundColor: '#1e2530', color: '#f1f5f9', border: '1px solid #334155', borderRadius: 4 }}
-                                          >
-                                              {chargementAlliances.enCours ? 'Chargement…' : 'Recharger les alliances publiques'}
-                                          </button>
-                                          {alliancesPubliques && (
-                                              <span style={{ fontSize: '0.75em', color: '#94a3b8' }} title={alliancesPubliques.charge ? `Chargées le ${new Date(alliancesPubliques.charge).toLocaleString()}` : undefined}>
-                                                  {alliancesPubliques.alliances.length} publiques, tour {alliancesPubliques.tour}
-                                              </span>
-                                          )}
-                                      </div>
-                                      {chargementAlliances.erreur && (
-                                          <span style={{ fontSize: '0.75em', color: '#f87171' }}>{chargementAlliances.erreur}</span>
+                                      {global && !alliancesGlobales && (
+                                          <span style={{ fontSize: '0.75em', color: '#94a3b8' }}>Le data.xml du serveur ne donne pas encore les alliances : seules les vôtres sont proposées.</span>
                                       )}
-                                      {alliancesPubliques && alliancesPubliques.secretes.length > 0 && (
-                                          <span style={{ fontSize: '0.75em', color: '#64748b' }} title="Le site ne donne pas les membres des alliances secrètes">
-                                              Secrètes (membres inconnus) : {alliancesPubliques.secretes.join(', ')}
+                                      {alliancesSecretes.length > 0 && (
+                                          <span style={{ fontSize: '0.75em', color: '#64748b' }} title="data.xml ne donne pas les membres des alliances secrètes">
+                                              Secrètes (membres inconnus) : {alliancesSecretes.join(', ')}
                                           </span>
                                       )}
                                   </div>
