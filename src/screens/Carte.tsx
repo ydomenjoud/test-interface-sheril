@@ -1,6 +1,6 @@
 import React, {useState, useEffect, useCallback, useMemo, useRef} from 'react';
 import {useReport} from '../context/ReportContext';
-import CanvasMap, {AllianceColors, allianceSetting, ColorMode, ZoneRect} from '../components/Map/CanvasMap';
+import CanvasMap, {AllianceColoring, AllianceColors, allianceSetting, ColorMode, ZoneRect} from '../components/Map/CanvasMap';
 import MiniMap from '../components/Map/MiniMap';
 import InfoPanel from '../components/Map/InfoPanel';
 import ZoneDialog from '../components/Map/ZoneDialog';
@@ -21,6 +21,7 @@ import {DeplacementEnAttente, DeplacementOrdre, DIRECTIVE_DEFAUT, OPTIONS_DIRECT
 import {copierSchema} from '../utils/ordreSchema';
 import {nouvelleCapitaleOrdonnee} from '../utils/capitale';
 import {exportSystemesJoueur} from '../parsers/parseManualSystems';
+import {AlliancesPubliques, fusionnerAlliances, parseAlliancesPubliques, URL_ALLIANCES_PUBLIQUES} from '../parsers/parseAlliancesPubliques';
 import {
   IconSystem,
   IconRadarSystem,
@@ -215,7 +216,38 @@ export default function Carte() {
   useEffect(() => {
     localStorage.setItem('carte_alliance_colors', JSON.stringify(allianceColors));
   }, [allianceColors]);
-  const mesAlliances = rapport?.joueur.alliances ?? [];
+  const mesAlliances = useMemo(() => rapport?.joueur.alliances ?? [], [rapport]);
+  // Alliances publiques (page des statistiques du jeu), chargées à la demande et gardées entre les visites
+  const [alliancesPubliques, setAlliancesPubliques] = useState<AlliancesPubliques | null>(() => {
+    try {
+      const saved = localStorage.getItem('carte_alliances_publiques');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [chargementAlliances, setChargementAlliances] = useState<{ enCours: boolean; erreur?: string }>({ enCours: false });
+  const chargerAlliancesPubliques = async () => {
+    setChargementAlliances({ enCours: true });
+    try {
+      const reponse = await fetch(URL_ALLIANCES_PUBLIQUES, { cache: 'no-cache' });
+      if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
+      const lues = { ...parseAlliancesPubliques(await reponse.text()), charge: new Date().toISOString() };
+      setAlliancesPubliques(lues);
+      localStorage.setItem('carte_alliances_publiques', JSON.stringify(lues));
+      setChargementAlliances({ enCours: false });
+    } catch (e) {
+      setChargementAlliances({ enCours: false, erreur: `Chargement impossible (${e instanceof Error ? e.message : e}).` });
+    }
+  };
+  // Alliances proposées au mode « par alliance » : les miennes, puis les publiques dont je ne suis pas membre
+  const alliancesCouleur = useMemo(
+    () => fusionnerAlliances(mesAlliances, alliancesPubliques?.alliances),
+    [mesAlliances, alliancesPubliques]);
+  const nomsMesAlliances = useMemo(() => new Set(mesAlliances.map(a => a.nom)), [mesAlliances]);
+  const allianceColoring = useMemo<AllianceColoring>(
+    () => ({ liste: alliancesCouleur, reglages: allianceColors }),
+    [alliancesCouleur, allianceColors]);
   const majAlliance = (nom: string, index: number, patch: Partial<{ couleur: string; actif: boolean }>) =>
     setAllianceColors(prev => ({ ...prev, [nom]: { ...allianceSetting(prev, nom, index), ...patch } }));
   // Fond de la carte : sombre (défaut) ou clair
@@ -947,7 +979,7 @@ export default function Carte() {
             presenceLabels={presenceLabels}
             influenceOpacity={influenceOpacity}
             colorMode={colorMode}
-            allianceColors={allianceColors}
+            allianceColoring={allianceColoring}
             mapTheme={mapTheme}
             showStabilityZones={showStabilityZones}
             stabilitySystemPos={centreStabilite}
@@ -966,7 +998,7 @@ export default function Carte() {
             <MiniMap
               onCenter={(x, y) => setCenter({ x, y })}
               colorMode={colorMode}
-              allianceColors={allianceColors}
+              allianceColoring={allianceColoring}
               sectorData={presence}
               mapTheme={mapTheme}
             />
@@ -992,7 +1024,7 @@ export default function Carte() {
           {colorMode === 'alliance' && (
             <div className="map-legend" title="Les couleurs représentent vos alliances. Les commandants hors alliance colorée gardent leur couleur diplo.">
               <span className="map-legend-item"><span className="map-legend-dot" style={{ background: adaptColorToTheme('#10b981', MAP_THEMES[mapTheme]) }} /> moi</span>
-              {mesAlliances.map((a, i) => {
+              {alliancesCouleur.map((a, i) => {
                 const reglage = allianceSetting(allianceColors, a.nom, i);
                 return reglage.actif ? (
                   <span key={a.nom} className="map-legend-item"><span className="map-legend-dot" style={{ background: reglage.couleur }} /> {a.nom}</span>
@@ -1301,10 +1333,10 @@ par diplo
                               </div>
                               {colorMode === 'alliance' && (
                                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 2, paddingLeft: 4 }}>
-                                      {mesAlliances.length === 0 && (
+                                      {alliancesCouleur.length === 0 && (
                                           <span style={{ fontSize: '0.8em', color: '#94a3b8' }}>Aucune alliance dans le rapport.</span>
                                       )}
-                                      {mesAlliances.map((a, i) => {
+                                      {alliancesCouleur.map((a, i) => {
                                           const reglage = allianceSetting(allianceColors, a.nom, i);
                                           return (
                                               <div key={a.nom} style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#f1f5f9', fontSize: '0.85em' }}>
@@ -1322,11 +1354,34 @@ par diplo
                                                       title="Couleur de l'alliance"
                                                       style={{ width: 26, height: 18, padding: 0, border: '1px solid #334155', background: 'transparent', cursor: reglage.actif ? 'pointer' : 'default' }}
                                                   />
-                                                  <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: reglage.actif ? 1 : 0.5 }} title={`${a.nom} (${a.commandants.length} membres)`}>{a.nom}</span>
+                                                  <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: reglage.actif ? 1 : 0.5 }} title={`${a.nom} (${a.commandants.length} membres) : ${nomsMesAlliances.has(a.nom) ? 'vous en êtes membre' : `alliance publique, tour ${alliancesPubliques?.tour ?? '?'}`}`}>{nomsMesAlliances.has(a.nom) ? '★ ' : ''}{a.nom}</span>
                                               </div>
                                           );
                                       })}
-                                      <span style={{ fontSize: '0.75em', color: '#64748b' }}>Membre de plusieurs alliances : la première cochée l'emporte. Hors alliance colorée : couleur diplo.</span>
+                                      <span style={{ fontSize: '0.75em', color: '#64748b' }}>★ : vos alliances. Membre de plusieurs alliances : la première cochée l'emporte. Hors alliance colorée : couleur diplo.</span>
+                                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
+                                          <button
+                                              onClick={chargerAlliancesPubliques}
+                                              disabled={chargementAlliances.enCours}
+                                              title={`Lit la liste des alliances non secrètes et de leurs membres sur le site du jeu (${URL_ALLIANCES_PUBLIQUES}). Elle ne donne que le dernier tour joué.`}
+                                              style={{ fontSize: '0.8rem', padding: '3px 8px', cursor: chargementAlliances.enCours ? 'wait' : 'pointer', backgroundColor: '#1e2530', color: '#f1f5f9', border: '1px solid #334155', borderRadius: 4 }}
+                                          >
+                                              {chargementAlliances.enCours ? 'Chargement…' : alliancesPubliques ? 'Mettre à jour les alliances publiques' : 'Charger les alliances publiques'}
+                                          </button>
+                                          {alliancesPubliques && (
+                                              <span style={{ fontSize: '0.75em', color: '#94a3b8' }} title={alliancesPubliques.charge ? `Chargées le ${new Date(alliancesPubliques.charge).toLocaleString()}` : undefined}>
+                                                  {alliancesPubliques.alliances.length} publiques, tour {alliancesPubliques.tour}
+                                              </span>
+                                          )}
+                                      </div>
+                                      {chargementAlliances.erreur && (
+                                          <span style={{ fontSize: '0.75em', color: '#f87171' }}>{chargementAlliances.erreur}</span>
+                                      )}
+                                      {alliancesPubliques && alliancesPubliques.secretes.length > 0 && (
+                                          <span style={{ fontSize: '0.75em', color: '#64748b' }} title="Le site ne donne pas les membres des alliances secrètes">
+                                              Secrètes (membres inconnus) : {alliancesPubliques.secretes.join(', ')}
+                                          </span>
+                                      )}
                                   </div>
                               )}
                           </div>
@@ -1745,7 +1800,7 @@ par diplo
           onMoveFleet={onMoveFleetToSelected}
           fleetsWithOrder={flottesAvecOrdre}
           colorMode={colorMode}
-          allianceColors={allianceColors}
+          allianceColoring={allianceColoring}
         />
       </div>
 
