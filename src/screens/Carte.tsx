@@ -227,7 +227,7 @@ export default function Carte() {
     }
   });
   const [chargementAlliances, setChargementAlliances] = useState<{ enCours: boolean; erreur?: string }>({ enCours: false });
-  const chargerAlliancesPubliques = async () => {
+  const chargerAlliancesPubliques = useCallback(async () => {
     setChargementAlliances({ enCours: true });
     try {
       const reponse = await fetch(URL_ALLIANCES_PUBLIQUES, { cache: 'no-cache' });
@@ -239,7 +239,15 @@ export default function Carte() {
     } catch (e) {
       setChargementAlliances({ enCours: false, erreur: `Chargement impossible (${e instanceof Error ? e.message : e}).` });
     }
-  };
+  }, []);
+  // Chargée automatiquement une fois par ouverture de la carte, dès que le mode « par alliance » est actif
+  // (la copie enregistrée sert en attendant, ou si le site ne répond pas)
+  const alliancesPubliquesDemandees = useRef(false);
+  useEffect(() => {
+    if (colorMode !== 'alliance' || alliancesPubliquesDemandees.current) return;
+    alliancesPubliquesDemandees.current = true;
+    chargerAlliancesPubliques();
+  }, [colorMode, chargerAlliancesPubliques]);
   // Alliances proposées au mode « par alliance » : les miennes, puis les publiques dont je ne suis pas membre
   const alliancesCouleur = useMemo(
     () => fusionnerAlliances(mesAlliances, alliancesPubliques?.alliances),
@@ -1349,10 +1357,9 @@ par diplo
                                                   <input
                                                       type="color"
                                                       value={reglage.couleur}
-                                                      disabled={!reglage.actif}
                                                       onChange={(e) => majAlliance(a.nom, i, { couleur: e.target.value })}
                                                       title="Couleur de l'alliance"
-                                                      style={{ width: 26, height: 18, padding: 0, border: '1px solid #334155', background: 'transparent', cursor: reglage.actif ? 'pointer' : 'default' }}
+                                                      style={{ width: 26, height: 18, padding: 0, border: '1px solid #334155', background: 'transparent', cursor: 'pointer', opacity: reglage.actif ? 1 : 0.6 }}
                                                   />
                                                   <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: reglage.actif ? 1 : 0.5 }} title={`${a.nom} (${a.commandants.length} membres) : ${nomsMesAlliances.has(a.nom) ? 'vous en êtes membre' : `alliance publique, tour ${alliancesPubliques?.tour ?? '?'}`}`}>{nomsMesAlliances.has(a.nom) ? '★ ' : ''}{a.nom}</span>
                                               </div>
@@ -1363,10 +1370,10 @@ par diplo
                                           <button
                                               onClick={chargerAlliancesPubliques}
                                               disabled={chargementAlliances.enCours}
-                                              title={`Lit la liste des alliances non secrètes et de leurs membres sur le site du jeu (${URL_ALLIANCES_PUBLIQUES}). Elle ne donne que le dernier tour joué.`}
+                                              title={`La liste des alliances non secrètes et de leurs membres est lue sur le site du jeu (${URL_ALLIANCES_PUBLIQUES}) à l'ouverture de la carte. Elle ne donne que le dernier tour joué.`}
                                               style={{ fontSize: '0.8rem', padding: '3px 8px', cursor: chargementAlliances.enCours ? 'wait' : 'pointer', backgroundColor: '#1e2530', color: '#f1f5f9', border: '1px solid #334155', borderRadius: 4 }}
                                           >
-                                              {chargementAlliances.enCours ? 'Chargement…' : alliancesPubliques ? 'Mettre à jour les alliances publiques' : 'Charger les alliances publiques'}
+                                              {chargementAlliances.enCours ? 'Chargement…' : 'Recharger les alliances publiques'}
                                           </button>
                                           {alliancesPubliques && (
                                               <span style={{ fontSize: '0.75em', color: '#94a3b8' }} title={alliancesPubliques.charge ? `Chargées le ${new Date(alliancesPubliques.charge).toLocaleString()}` : undefined}>
