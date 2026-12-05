@@ -39,6 +39,8 @@ describe('couleurs par défaut du mode « par alliance »', () => {
     // 2 alliances du joueur, puis les autres
     expect(oranges).not.toContain(defaultAllianceColor(0, 2));
     expect(oranges).not.toContain(defaultAllianceColor(1, 2));
+    expect(defaultAllianceColor(0, 2)).toBe('#22c55e');
+    expect(defaultAllianceColor(1, 2)).toBe('#84cc16');
     expect(defaultAllianceColor(2, 2)).toBe('#f97316');
     expect(defaultAllianceColor(3, 2)).toBe('#fdba74');
   });

@@ -150,8 +150,8 @@ export type AllianceColoring = {
 };
 export const COULEUR_PARTAGE_DEFAUT = '#fb923c';
 
-// Couleurs proposées par défaut, distinctes de celles du mode diplo (vert, bleu, jaune, rouge, orange, gris)
-const ALLIANCE_DEFAULT_COLORS = ['#a855f7', '#22d3ee', '#ec4899', '#84cc16', '#14b8a6', '#e879f9', '#c4b5fd', '#a16207'];
+// Alliances du joueur : nuances de vert, distinctes du vert émeraude « moi » (#10b981)
+const ALLIANCE_DEFAULT_COLORS = ['#22c55e', '#84cc16', '#86efac', '#15803d', '#bef264', '#4d7c0f'];
 // Alliances dont le joueur n'est pas membre : nuances d'orange
 const ALLIANCE_AUTRES_DEFAULT_COLORS = ['#f97316', '#fdba74', '#c2410c', '#e76f51', '#fed7aa'];
 export function defaultAllianceColor(index: number, nbMiennes: number = Infinity): string {
