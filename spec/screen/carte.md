@@ -196,7 +196,7 @@ Quatre modes de couleur existent (boutons "Par diplo" / "par race" / "par joueur
 * par joueur : même logique qu'Par diplo, mais toujours basé sur le joueur courant (pas de bascule dynamique).
 * par alliance : sous les boutons, chaque alliance du joueur a une case à cocher (colorer ou non) et un sélecteur
   de couleur (localStorage `carte_alliance_colors`, clé = nom de l'alliance ; cochée par défaut, couleur proposée
-  distincte de celles du mode diplo). Un commandant prend la couleur de la première alliance cochée dont il est
+  distincte de celles du mode diplo, dans les tons orange pour les alliances dont le joueur n'est pas membre). Un commandant prend la couleur de la première alliance cochée dont il est
   membre ; sinon il garde sa couleur du mode diplo. Les systèmes du joueur courant restent verts.
   La couleur reste modifiable quand la case est décochée.
   Les alliances des autres joueurs viennent de `data.xml` (section `<alliances>` : `<a num nom secrete dirigeant

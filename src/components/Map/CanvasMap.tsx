@@ -137,16 +137,20 @@ export type ColorMode = 'status' | 'race' | 'player' | 'alliance';
 // Réglage du mode « par alliance » : pour chaque alliance (clé = nom), sa couleur et si on la colore
 export type AllianceColorSetting = { couleur: string; actif: boolean };
 export type AllianceColors = Record<string, AllianceColorSetting>;
-// Mode « par alliance » : alliances proposées (celles du joueur, puis les publiques chargées) et leurs réglages
-export type AllianceColoring = { liste: Alliance[]; reglages: AllianceColors };
+// Mode « par alliance » : alliances proposées (celles du joueur, puis les publiques chargées) et leurs réglages.
+// nbMiennes = nombre d'alliances du joueur en tête de liste (les suivantes sont celles dont il n'est pas membre)
+export type AllianceColoring = { liste: Alliance[]; reglages: AllianceColors; nbMiennes: number };
 
 // Couleurs proposées par défaut, distinctes de celles du mode diplo (vert, bleu, jaune, rouge, orange, gris)
 const ALLIANCE_DEFAULT_COLORS = ['#a855f7', '#22d3ee', '#ec4899', '#84cc16', '#14b8a6', '#e879f9', '#c4b5fd', '#a16207'];
-export function defaultAllianceColor(index: number): string {
-    return ALLIANCE_DEFAULT_COLORS[index % ALLIANCE_DEFAULT_COLORS.length];
+// Alliances dont le joueur n'est pas membre : nuances d'orange
+const ALLIANCE_AUTRES_DEFAULT_COLORS = ['#f97316', '#fdba74', '#c2410c', '#e76f51', '#fed7aa'];
+export function defaultAllianceColor(index: number, nbMiennes: number = Infinity): string {
+    if (index < nbMiennes) return ALLIANCE_DEFAULT_COLORS[index % ALLIANCE_DEFAULT_COLORS.length];
+    return ALLIANCE_AUTRES_DEFAULT_COLORS[(index - nbMiennes) % ALLIANCE_AUTRES_DEFAULT_COLORS.length];
 }
-export function allianceSetting(allianceColors: AllianceColors | undefined, nom: string, index: number): AllianceColorSetting {
-    return allianceColors?.[nom] ?? { couleur: defaultAllianceColor(index), actif: true };
+export function allianceSetting(allianceColors: AllianceColors | undefined, nom: string, index: number, nbMiennes: number = Infinity): AllianceColorSetting {
+    return allianceColors?.[nom] ?? { couleur: defaultAllianceColor(index, nbMiennes), actif: true };
 }
 
 export function colorForOwnership(currentPlayerId?: number, owners?: number[], alliances?: Alliance[], pna?: number[], colorMode: ColorMode = 'status', globalData?: GlobalData, allianceColoring?: AllianceColoring) {
@@ -183,7 +187,7 @@ export function colorForOwnership(currentPlayerId?: number, owners?: number[], a
         for (let i = 0; i < allianceColoring.liste.length; i++) {
             const a = allianceColoring.liste[i];
             if (!a.commandants.includes(owner)) continue;
-            const reglage = allianceSetting(allianceColoring.reglages, a.nom, i);
+            const reglage = allianceSetting(allianceColoring.reglages, a.nom, i, allianceColoring.nbMiennes);
             if (reglage.actif) return reglage.couleur;
         }
     }

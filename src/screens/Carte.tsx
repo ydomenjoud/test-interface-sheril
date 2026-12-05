@@ -228,10 +228,10 @@ export default function Carte() {
     [mesAlliances, alliancesGlobales]);
   const nomsMesAlliances = useMemo(() => new Set(mesAlliances.map(a => a.nom)), [mesAlliances]);
   const allianceColoring = useMemo<AllianceColoring>(
-    () => ({ liste: alliancesCouleur, reglages: allianceColors }),
-    [alliancesCouleur, allianceColors]);
+    () => ({ liste: alliancesCouleur, reglages: allianceColors, nbMiennes: mesAlliances.length }),
+    [alliancesCouleur, allianceColors, mesAlliances]);
   const majAlliance = (nom: string, index: number, patch: Partial<{ couleur: string; actif: boolean }>) =>
-    setAllianceColors(prev => ({ ...prev, [nom]: { ...allianceSetting(prev, nom, index), ...patch } }));
+    setAllianceColors(prev => ({ ...prev, [nom]: { ...allianceSetting(prev, nom, index, mesAlliances.length), ...patch } }));
   // Fond de la carte : sombre (défaut) ou clair
   const [mapTheme, setMapTheme] = useState<MapThemeName>(() =>
     localStorage.getItem('carte_theme') === 'clair' ? 'clair' : 'sombre');
@@ -1007,7 +1007,7 @@ export default function Carte() {
             <div className="map-legend" title="Les couleurs représentent vos alliances. Les commandants hors alliance colorée gardent leur couleur diplo.">
               <span className="map-legend-item"><span className="map-legend-dot" style={{ background: adaptColorToTheme('#10b981', MAP_THEMES[mapTheme]) }} /> moi</span>
               {alliancesCouleur.map((a, i) => {
-                const reglage = allianceSetting(allianceColors, a.nom, i);
+                const reglage = allianceSetting(allianceColors, a.nom, i, mesAlliances.length);
                 return reglage.actif ? (
                   <span key={a.nom} className="map-legend-item"><span className="map-legend-dot" style={{ background: reglage.couleur }} /> {a.nom}</span>
                 ) : null;
@@ -1319,7 +1319,7 @@ par diplo
                                           <span style={{ fontSize: '0.8em', color: '#94a3b8' }}>Aucune alliance dans le rapport.</span>
                                       )}
                                       {alliancesCouleur.map((a, i) => {
-                                          const reglage = allianceSetting(allianceColors, a.nom, i);
+                                          const reglage = allianceSetting(allianceColors, a.nom, i, mesAlliances.length);
                                           return (
                                               <div key={a.nom} style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#f1f5f9', fontSize: '0.85em' }}>
                                                   <input
