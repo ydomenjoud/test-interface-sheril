@@ -1,6 +1,8 @@
 import React, {useState, useEffect, useCallback, useMemo, useRef} from 'react';
 import {useReport} from '../context/ReportContext';
-import CanvasMap, {AllianceColoring, AllianceColors, allianceSetting, ColorMode, ZoneRect} from '../components/Map/CanvasMap';
+import CanvasMap, {AllianceColoring, AllianceColors, allianceSetting, ColorMode, COULEUR_PARTAGE_DEFAUT, ZoneRect} from '../components/Map/CanvasMap';
+import SearchableSelect from '../components/utils/SearchableSelect';
+import {commandantAsString} from '../utils/commandant';
 import MiniMap from '../components/Map/MiniMap';
 import InfoPanel from '../components/Map/InfoPanel';
 import ZoneDialog from '../components/Map/ZoneDialog';
@@ -227,9 +229,33 @@ export default function Carte() {
     () => (alliancesGlobales ?? []).filter(a => a.secrete && !mesAlliances.some(m => m.nom === a.nom)).map(a => a.nom),
     [mesAlliances, alliancesGlobales]);
   const nomsMesAlliances = useMemo(() => new Set(mesAlliances.map(a => a.nom)), [mesAlliances]);
+  // Mode « par alliance » : couleur choisie pour un commandant précis (clé = numéro), prime sur ses alliances
+  const [commandantColors, setCommandantColors] = useState<Record<number, string>>(() => {
+    try {
+      const saved = localStorage.getItem('carte_commandant_colors');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+  useEffect(() => {
+    localStorage.setItem('carte_commandant_colors', JSON.stringify(commandantColors));
+  }, [commandantColors]);
+  // Mode « par alliance » : couleur des systèmes partagés entre commandants de couleurs différentes
+  const [couleurPartage, setCouleurPartage] = useState<string>(() =>
+    localStorage.getItem('carte_couleur_partage') || COULEUR_PARTAGE_DEFAUT);
+  useEffect(() => {
+    localStorage.setItem('carte_couleur_partage', couleurPartage);
+  }, [couleurPartage]);
+  const [commandantAAjouter, setCommandantAAjouter] = useState('');
+  const optionsCommandants = useMemo(
+    () => (global?.commandants ?? [])
+      .filter(c => c && (c.numero ?? 0) > 0 && commandantColors[c.numero!] === undefined)
+      .map(c => ({ value: String(c.numero), label: `${c.nom} (${c.numero})` })),
+    [global, commandantColors]);
   const allianceColoring = useMemo<AllianceColoring>(
-    () => ({ liste: alliancesCouleur, reglages: allianceColors, nbMiennes: mesAlliances.length }),
-    [alliancesCouleur, allianceColors, mesAlliances]);
+    () => ({ liste: alliancesCouleur, reglages: allianceColors, nbMiennes: mesAlliances.length, commandants: commandantColors, couleurPartage }),
+    [alliancesCouleur, allianceColors, mesAlliances, commandantColors, couleurPartage]);
   const majAlliance = (nom: string, index: number, patch: Partial<{ couleur: string; actif: boolean }>) =>
     setAllianceColors(prev => ({ ...prev, [nom]: { ...allianceSetting(prev, nom, index, mesAlliances.length), ...patch } }));
   // Fond de la carte : sombre (défaut) ou clair
@@ -1012,6 +1038,10 @@ export default function Carte() {
                   <span key={a.nom} className="map-legend-item"><span className="map-legend-dot" style={{ background: reglage.couleur }} /> {a.nom}</span>
                 ) : null;
               })}
+              {Object.entries(commandantColors).map(([num, couleur]) => (
+                <span key={`cdt-${num}`} className="map-legend-item"><span className="map-legend-dot" style={{ background: couleur }} /> {commandantAsString(global, Number(num))}</span>
+              ))}
+              <span className="map-legend-item" title="Système partagé entre des commandants de couleurs différentes"><span className="map-legend-dot" style={{ background: couleurPartage }} /> partagé</span>
               <span className="map-legend-item" title="Commandants hors des alliances colorées : couleur du mode diplo (alliance, PNA, ennemi, neutre)">autres : diplo</span>
               <span className="map-legend-item" title="Centre de réparation (insigne « + » en haut-gauche de la case)"><span className="map-legend-dot" style={{ background: '#0f172a', border: '1.5px solid #cbd5e1', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, fontWeight: 700, lineHeight: 1 }}>+</span> réparation</span>
                 {presenceLegendItems}
@@ -1348,6 +1378,63 @@ par diplo
                                               Secrètes (membres inconnus) : {alliancesSecretes.join(', ')}
                                           </span>
                                       )}
+                                      <div style={{ color: '#cbd5e1', fontSize: '0.8em', marginTop: 6 }} title="La couleur d'un commandant prime sur celle de ses alliances (et sur « moi » si vous vous choisissez vous-même)">Commandants</div>
+                                      {Object.entries(commandantColors).map(([num, couleur]) => (
+                                          <div key={num} style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#f1f5f9', fontSize: '0.85em' }}>
+                                              <input
+                                                  type="color"
+                                                  value={couleur}
+                                                  onChange={(e) => setCommandantColors(prev => ({ ...prev, [num]: e.target.value }))}
+                                                  title="Couleur du commandant"
+                                                  style={{ width: 26, height: 18, padding: 0, border: '1px solid #334155', background: 'transparent', cursor: 'pointer' }}
+                                              />
+                                              <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{commandantAsString(global, Number(num))}</span>
+                                              <button
+                                                  onClick={() => setCommandantColors(prev => {
+                                                      const suite = { ...prev };
+                                                      delete suite[Number(num)];
+                                                      return suite;
+                                                  })}
+                                                  title="Retirer : le commandant reprend la couleur de son alliance"
+                                                  style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: '1em', padding: '0 4px' }}
+                                              >
+                                                  ×
+                                              </button>
+                                          </div>
+                                      ))}
+                                      {optionsCommandants.length > 0 && (
+                                          <SearchableSelect
+                                              options={optionsCommandants}
+                                              value={commandantAAjouter}
+                                              placeholder="Colorer un commandant…"
+                                              onChange={(val) => {
+                                                  const num = Number(val);
+                                                  if (!num) return;
+                                                  const palette = ['#f43f5e', '#0ea5e9', '#eab308', '#8b5cf6', '#10b981', '#f97316'];
+                                                  setCommandantColors(prev => ({ ...prev, [num]: palette[Object.keys(prev).length % palette.length] }));
+                                                  setCommandantAAjouter('');
+                                              }}
+                                          />
+                                      )}
+                                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#f1f5f9', fontSize: '0.85em', marginTop: 6 }}>
+                                          <input
+                                              type="color"
+                                              value={couleurPartage}
+                                              onChange={(e) => setCouleurPartage(e.target.value)}
+                                              title="Couleur d'un système partagé entre des commandants de couleurs différentes"
+                                              style={{ width: 26, height: 18, padding: 0, border: '1px solid #334155', background: 'transparent', cursor: 'pointer' }}
+                                          />
+                                          <span style={{ flex: 1 }}>Systèmes partagés</span>
+                                          {couleurPartage !== COULEUR_PARTAGE_DEFAUT && (
+                                              <button
+                                                  onClick={() => setCouleurPartage(COULEUR_PARTAGE_DEFAUT)}
+                                                  title="Revenir à l'orange par défaut"
+                                                  style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: '0.85em', padding: '0 4px' }}
+                                              >
+                                                  ↺
+                                              </button>
+                                          )}
+                                      </div>
                                   </div>
                               )}
                           </div>

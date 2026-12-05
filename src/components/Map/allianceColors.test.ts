@@ -1,4 +1,37 @@
-import {allianceSetting, defaultAllianceColor} from './CanvasMap';
+import {AllianceColoring, allianceSetting, colorForOwnership, COULEUR_PARTAGE_DEFAUT, defaultAllianceColor} from './CanvasMap';
+
+describe('couleurs par commandant et systèmes partagés (mode « par alliance »)', () => {
+  const alliance = { nom: 'Exemple', commandants: [5, 6], createur: 5, dirigeant: 5, droits: 0 };
+  const coloring: AllianceColoring = {
+    liste: [alliance],
+    reglages: { Exemple: { couleur: '#123456', actif: true } },
+    nbMiennes: 1,
+    commandants: { 6: '#abcdef', 1: '#111111' },
+    couleurPartage: '#222222',
+  };
+  const couleur = (owners: number[], mode: 'alliance' | 'status' = 'alliance') =>
+    colorForOwnership(1, owners, [alliance], [], mode, undefined, coloring);
+
+  it('la couleur d\'un commandant prime sur celle de son alliance', () => {
+    expect(couleur([5])).toBe('#123456');
+    expect(couleur([6])).toBe('#abcdef');
+  });
+
+  it('s\'applique aussi au joueur lui-même', () => {
+    expect(couleur([1])).toBe('#111111');
+  });
+
+  it('colore les systèmes partagés avec la couleur choisie', () => {
+    expect(couleur([5, 6])).toBe('#222222');
+    expect(couleur([5, 6], 'status')).toBe('#3b82f6');
+    expect(couleur([1, 6], 'status')).toBe(COULEUR_PARTAGE_DEFAUT);
+  });
+
+  it('ne change rien hors du mode « par alliance »', () => {
+    expect(couleur([6], 'status')).toBe('#3b82f6');
+    expect(couleur([1], 'status')).toBe('#10b981');
+  });
+});
 
 describe('couleurs par défaut du mode « par alliance »', () => {
   it('donne des nuances d\'orange aux alliances dont le joueur n\'est pas membre', () => {

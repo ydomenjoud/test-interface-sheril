@@ -139,7 +139,16 @@ export type AllianceColorSetting = { couleur: string; actif: boolean };
 export type AllianceColors = Record<string, AllianceColorSetting>;
 // Mode « par alliance » : alliances proposées (celles du joueur, puis les publiques chargées) et leurs réglages.
 // nbMiennes = nombre d'alliances du joueur en tête de liste (les suivantes sont celles dont il n'est pas membre)
-export type AllianceColoring = { liste: Alliance[]; reglages: AllianceColors; nbMiennes: number };
+// commandants = couleur choisie pour un commandant (prime sur ses alliances, et sur « moi » pour soi-même)
+// couleurPartage = couleur d'un système partagé entre des commandants de couleurs différentes
+export type AllianceColoring = {
+    liste: Alliance[];
+    reglages: AllianceColors;
+    nbMiennes: number;
+    commandants?: Record<number, string>;
+    couleurPartage?: string;
+};
+export const COULEUR_PARTAGE_DEFAUT = '#fb923c';
 
 // Couleurs proposées par défaut, distinctes de celles du mode diplo (vert, bleu, jaune, rouge, orange, gris)
 const ALLIANCE_DEFAULT_COLORS = ['#a855f7', '#22d3ee', '#ec4899', '#84cc16', '#14b8a6', '#e879f9', '#c4b5fd', '#a16207'];
@@ -168,12 +177,16 @@ export function colorForOwnership(currentPlayerId?: number, owners?: number[], a
         if(colors.size === 1) {
             return colors.values().next().value;
         } else {
-            return '#fb923c';
+            if (colorMode === 'alliance' && allianceColoring?.couleurPartage) return allianceColoring.couleurPartage;
+            return COULEUR_PARTAGE_DEFAUT;
         }
         // sinon on renvoi jaune
     }
 
     const owner = owners[0];
+    // Mode « par alliance » : la couleur choisie pour ce commandant prime sur tout le reste
+    const couleurCommandant = colorMode === 'alliance' ? allianceColoring?.commandants?.[owner] : undefined;
+    if (couleurCommandant) return couleurCommandant;
     if (currentPlayerId && owners.includes(currentPlayerId)) return '#10b981';
 
     if (colorMode === 'race') {
