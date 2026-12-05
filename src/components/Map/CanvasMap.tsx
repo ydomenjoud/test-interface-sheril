@@ -147,6 +147,7 @@ export type AllianceColoring = {
     nbMiennes: number;
     commandants?: Record<number, string>;
     couleurPartage?: string;
+    joueurs?: Record<number, string>; // mode « par joueur » : couleur choisie pour un commandant
 };
 export const COULEUR_PARTAGE_DEFAUT = '#fb923c';
 
@@ -184,8 +185,10 @@ export function colorForOwnership(currentPlayerId?: number, owners?: number[], a
     }
 
     const owner = owners[0];
-    // Mode « par alliance » : la couleur choisie pour ce commandant prime sur tout le reste
-    const couleurCommandant = colorMode === 'alliance' ? allianceColoring?.commandants?.[owner] : undefined;
+    // Modes « par alliance » et « par joueur » : la couleur choisie pour ce commandant prime sur tout le reste
+    const couleurCommandant = colorMode === 'alliance' ? allianceColoring?.commandants?.[owner]
+        : colorMode === 'player' ? allianceColoring?.joueurs?.[owner]
+        : undefined;
     if (couleurCommandant) return couleurCommandant;
     if (currentPlayerId && owners.includes(currentPlayerId)) return '#10b981';
 

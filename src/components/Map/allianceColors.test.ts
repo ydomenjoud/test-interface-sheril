@@ -1,4 +1,5 @@
 import {AllianceColoring, allianceSetting, colorForOwnership, COULEUR_PARTAGE_DEFAUT, defaultAllianceColor} from './CanvasMap';
+import {getColorForPlayer, getHexColorForPlayer} from '../../utils/global';
 
 describe('couleurs par commandant et systèmes partagés (mode « par alliance »)', () => {
   const alliance = { nom: 'Exemple', commandants: [5, 6], createur: 5, dirigeant: 5, droits: 0 };
@@ -25,6 +26,20 @@ describe('couleurs par commandant et systèmes partagés (mode « par alliance �
     expect(couleur([5, 6])).toBe('#222222');
     expect(couleur([5, 6], 'status')).toBe('#3b82f6');
     expect(couleur([1, 6], 'status')).toBe(COULEUR_PARTAGE_DEFAUT);
+  });
+
+  it('mode « par joueur » : la couleur choisie remplace la couleur calculée', () => {
+    const avecJoueurs: AllianceColoring = { ...coloring, joueurs: { 6: '#333333', 1: '#444444' } };
+    expect(colorForOwnership(1, [6], [alliance], [], 'player', undefined, avecJoueurs)).toBe('#333333');
+    expect(colorForOwnership(1, [1], [alliance], [], 'player', undefined, avecJoueurs)).toBe('#444444');
+    expect(colorForOwnership(1, [5], [alliance], [], 'player', undefined, avecJoueurs)).toBe(getColorForPlayer(5));
+    // les couleurs du mode « par alliance » ne s'appliquent pas ici
+    expect(colorForOwnership(1, [6], [alliance], [], 'player', undefined, coloring)).toBe(getColorForPlayer(6));
+  });
+
+  it('getHexColorForPlayer donne la couleur du joueur en #rrggbb', () => {
+    expect(getHexColorForPlayer(6)).toMatch(/^#[0-9a-f]{6}$/);
+    expect(getHexColorForPlayer(0)).toBe('#777777');
   });
 
   it('ne change rien hors du mode « par alliance »', () => {

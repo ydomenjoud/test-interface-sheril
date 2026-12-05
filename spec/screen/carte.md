@@ -209,6 +209,10 @@ Quatre modes de couleur existent (boutons "Par diplo" / "par race" / "par joueur
   alliances, et sur la couleur « moi » si on se choisit soi-même ; « × » la retire. Un sélecteur règle aussi la
   couleur des systèmes partagés entre commandants de couleurs différentes (`carte_couleur_partage`, orange
   `#fb923c` par défaut, bouton ↺ pour y revenir). Ces réglages ne s'appliquent qu'au mode « par alliance ».
+* par joueur : même liste « Colorer un commandant… » (localStorage `carte_joueur_colors`, clé = numéro, distincte
+  de celle du mode « par alliance ») ; la couleur proposée à l'ajout est la couleur calculée du joueur, et la
+  couleur choisie la remplace (y compris pour soi-même). « × » rend la couleur calculée. Les commandants colorés
+  apparaissent dans la légende.
 
 #### flotte
 
