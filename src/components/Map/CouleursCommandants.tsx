@@ -59,6 +59,8 @@ export default function CouleursCommandants({couleurs, onChange, titre, titreRet
                     options={options}
                     value={aAjouter}
                     placeholder="Colorer un commandant…"
+                    // SearchableSelect impose 320 px minimum : ici il doit tenir dans le cadre du panneau
+                    style={{minWidth: 0, width: '100%', boxSizing: 'border-box', fontSize: '0.85em'}}
                     onChange={(val) => {
                         const num = Number(val);
                         if (!num) return;
