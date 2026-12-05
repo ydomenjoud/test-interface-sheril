@@ -1278,8 +1278,9 @@ checked={presenceOn}
                             />
                             Afficher minimap
                           </label>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 }}>
-                              <span style={{ fontSize: '0.85em', color: '#94a3b8' }}>Mode de couleur</span>
+                          {/* Zone encadrée : le mode de couleur et ses réglages se distinguent des options voisines */}
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, margin: '8px 0', padding: '6px 8px 8px', border: '1px solid #334155', borderRadius: 6, background: 'rgba(15, 23, 42, 0.6)' }}>
+                              <span style={{ fontSize: '0.85em', color: '#cbd5e1', fontWeight: 600 }}>Mode de couleur</span>
                               <div style={{ display: 'flex', gap: 4 }}>
                                   <button
                                       onClick={() => setColorMode('status')}
