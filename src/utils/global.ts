@@ -209,3 +209,17 @@ export function getColorForPlayer(playerId: number): string {
 
     return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
 }
+
+/** Même couleur que getColorForPlayer, au format #rrggbb (attendu par un <input type="color">). */
+export function getHexColorForPlayer(playerId: number): string {
+    const m = /^hsl\((\d+), (\d+)%, (\d+)%\)$/.exec(getColorForPlayer(playerId));
+    if (!m) return getColorForPlayer(playerId);
+    const h = Number(m[1]), s = Number(m[2]) / 100, l = Number(m[3]) / 100;
+    const a = s * Math.min(l, 1 - l);
+    const canal = (n: number) => {
+        const k = (n + h / 30) % 12;
+        const v = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+        return Math.round(v * 255).toString(16).padStart(2, '0');
+    };
+    return `#${canal(0)}${canal(8)}${canal(4)}`;
+}

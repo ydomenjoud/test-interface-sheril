@@ -187,13 +187,32 @@ Si le système est :
 * possédé par un autre joueur qui ne rentre pas dans les autres cas : bordure rouge.
 * sans propriétaire connu: bordure grise.
 
-Trois modes de couleur existent (boutons "Par diplo" / "par race" / "par joueur", mode par défaut "Par diplo") :
+Quatre modes de couleur existent (boutons "Par diplo" / "par race" / "par joueur" / "par alliance", mode par défaut "Par diplo") :
 
 * Par diplo : les règles ci-dessus ; un système à plusieurs propriétaires de couleurs différentes est partagé
   en parts.
 * par race : chaque système est coloré à la couleur de la race de son propriétaire (le même code couleur que les
   noms de joueurs) ; les systèmes du joueur courant restent verts. La mini-carte et les flottes suivent le même mode.
 * par joueur : même logique qu'Par diplo, mais toujours basé sur le joueur courant (pas de bascule dynamique).
+* par alliance : sous les boutons, chaque alliance du joueur a une case à cocher (colorer ou non) et un sélecteur
+  de couleur (localStorage `carte_alliance_colors`, clé = nom de l'alliance ; cochée par défaut, couleur proposée
+  en nuances de vert, distinctes du vert « moi », pour les alliances du joueur, et dans les tons orange pour celles dont il n'est pas membre). Un commandant prend la couleur de la première alliance cochée dont il est
+  membre ; sinon il garde sa couleur du mode diplo. Les systèmes du joueur courant restent verts.
+  La couleur reste modifiable quand la case est décochée.
+  Les alliances des autres joueurs viennent de `data.xml` (section `<alliances>` : `<a num nom secrete dirigeant
+  type>` avec un `<m num>` par membre). Les alliances non secrètes dont le joueur n'est pas membre s'ajoutent à
+  la liste, après les siennes (marquées ★ ; même nom = même alliance, les membres du rapport priment). Les
+  alliances secrètes n'ont que leur nom : elles sont citées sous la liste, sans pouvoir être colorées. Si le
+  `data.xml` n'a pas de section `<alliances>`, seules les alliances du joueur sont proposées et un message le dit.
+  Sous les alliances, « Colorer un commandant… » (liste de recherche des commandants de `data.xml`) donne une
+  couleur à un commandant précis (localStorage `carte_commandant_colors`, clé = numéro) : elle prime sur ses
+  alliances, et sur la couleur « moi » si on se choisit soi-même ; « × » la retire. Un sélecteur règle aussi la
+  couleur des systèmes partagés entre commandants de couleurs différentes (`carte_couleur_partage`, orange
+  `#fb923c` par défaut, bouton ↺ pour y revenir). Ces réglages ne s'appliquent qu'au mode « par alliance ».
+* par joueur : même liste « Colorer un commandant… » (localStorage `carte_joueur_colors`, clé = numéro, distincte
+  de celle du mode « par alliance ») ; la couleur proposée à l'ajout est la couleur calculée du joueur, et la
+  couleur choisie la remplace (y compris pour soi-même). « × » rend la couleur calculée. Les commandants colorés
+  apparaissent dans la légende.
 
 #### flotte
 
